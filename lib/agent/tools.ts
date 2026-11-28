@@ -1,0 +1,216 @@
+import {
+  cancelBooking,
+  checkAvailability,
+  createBooking,
+  getBooking,
+} from "../tools/booking";
+import { retrieveResortInfo } from "../rag/retrieve";
+import { createHandoff } from "../tools/handoff";
+import { sendBookingConfirmation } from "../notify/email";
+import { recordUpsell } from "../tools/upsell";
+import { ToolError } from "../tools/shared";
+import type { AgentToolCall, AgentToolDefinition } from "./types";
+
+const date = {
+  type: "string",
+  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+  description: "Calendar date in YYYY-MM-DD format.",
+};
+
+export const AGENT_TOOLS: AgentToolDefinition[] = [
+  {
+    type: "function",
+    function: {
+      name: "recordUpsell",
+      description: "Record one relevant post-booking add-on offer and the caller's acceptance or decline. Offer at most one add-on per call and never repeat a declined offer.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          offer: { type: "string", enum: ["candlelight_dinner", "spa_couple_package", "late_checkout", "airport_transfer", "bonfire_evening"] },
+          accepted: { type: ["boolean", "null"] },
+        },
+        required: ["offer", "accepted"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "createHandoff",
+      description: "Queue a human handoff for complaints, refunds, manager requests, emergencies, large groups, or unresolved questions.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          reason: {
+            type: "string",
+            enum: ["complaint", "refund_or_dispute", "manager_request", "group_booking", "medical_emergency", "repeated_misunderstanding", "unanswered_question"],
+          },
+          summary: { type: "string", minLength: 1, maxLength: 2000 },
+        },
+        required: ["reason", "summary"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "searchResortInfo",
+      description: "Search verified resort documents for policies, amenities, timings, and static information.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: { query: { type: "string", minLength: 2 } },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "checkAvailability",
+      description: "Check live availability and server-side pricing, including GST, seasonal pricing, long-stay discounts, and guest-age charges.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          roomType: { type: "string" },
+          checkIn: date,
+          checkOut: date,
+          guests: { type: "integer", minimum: 1, maximum: 20 },
+          adults: { type: "integer", minimum: 1, maximum: 20 },
+          childrenUnder5: { type: "integer", minimum: 0, maximum: 20 },
+          children5To12: { type: "integer", minimum: 0, maximum: 20 },
+        },
+        required: ["roomType", "checkIn", "checkOut", "guests"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "createBooking",
+      description: "Create a confirmed booking using server-side pricing only after explicit caller confirmation of the room, dates, guests, guest breakdown, and total.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          confirmed: { type: "boolean" },
+          roomType: { type: "string" },
+          checkIn: date,
+          checkOut: date,
+          guests: { type: "integer", minimum: 1, maximum: 20 },
+          adults: { type: "integer", minimum: 1, maximum: 20 },
+          childrenUnder5: { type: "integer", minimum: 0, maximum: 20 },
+          children5To12: { type: "integer", minimum: 0, maximum: 20 },
+          guestName: { type: "string" },
+          phone: { type: ["string", "null"] },
+          email: { type: ["string", "null"] },
+        },
+        required: [
+          "confirmed",
+          "roomType",
+          "checkIn",
+          "checkOut",
+          "guests",
+          "guestName",
+        ],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "getBooking",
+      description: "Look up an existing booking by its booking ID.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: { bookingId: { type: "string", format: "uuid" } },
+        required: ["bookingId"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "cancelBooking",
+      description: "Cancel a confirmed booking only after explicit caller confirmation.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          bookingId: { type: "string", format: "uuid" },
+          confirmed: { type: "boolean" },
+        },
+        required: ["bookingId", "confirmed"],
+      },
+    },
+  },
+];
+
+export async function executeAgentTool(
+  toolCall: AgentToolCall,
+  callId: string,
+): Promise<unknown> {
+  let args: unknown;
+
+  try {
+    args = JSON.parse(toolCall.function.arguments || "{}");
+  } catch {
+    return {
+      ok: false,
+      error: { code: "INVALID_TOOL_ARGUMENTS", message: "Tool arguments were not valid JSON." },
+    };
+  }
+
+  try {
+    switch (toolCall.function.name) {
+      case "recordUpsell":
+        return {
+          ok: true,
+          result: await recordUpsell({ ...(args as Record<string, unknown>), callId }),
+        };
+      case "createHandoff":
+        return {
+          ok: true,
+          result: await createHandoff({ ...(args as Record<string, unknown>), callId }),
+        };
+      case "searchResortInfo":
+        return { ok: true, result: await retrieveResortInfo((args as { query: string }).query) };
+      case "checkAvailability":
+        return { ok: true, result: await checkAvailability(args) };
+      case "createBooking":
+        {
+          const bookingArgs = args as Record<string, unknown>;
+          const booking = await createBooking({ ...bookingArgs, callId });
+          const email = typeof bookingArgs.email === "string" ? bookingArgs.email : null;
+          const guestName = typeof bookingArgs.guestName === "string" ? bookingArgs.guestName : "Guest";
+          const emailResult = await sendBookingConfirmation({ ...booking, guestName, email });
+          return {
+            ok: true,
+            result: { ...booking, confirmationEmail: emailResult },
+          };
+        }
+      case "getBooking":
+        return { ok: true, result: await getBooking(args) };
+      case "cancelBooking":
+        return { ok: true, result: await cancelBooking(args) };
+      default:
+        return {
+          ok: false,
+          error: {
+            code: "UNKNOWN_TOOL",
+            message: `Tool ${toolCall.function.name} is not available.`,
+          },
+        };
+    }
+  } catch (error) {
+    if (error instanceof ToolError) {
+      return { ok: false, error: { code: error.code, message: error.message } };
+    }
+
+    throw error;
+  }
+}
