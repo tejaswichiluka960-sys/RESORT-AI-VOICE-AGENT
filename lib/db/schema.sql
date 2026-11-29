@@ -55,6 +55,11 @@ CREATE TABLE IF NOT EXISTS bookings (
   guests INTEGER NOT NULL CHECK (guests > 0),
   total NUMERIC(12, 2) NOT NULL CHECK (total >= 0),
   advance_due NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (advance_due >= 0),
+  payment_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (payment_status IN ('pending', 'paid')),
+  advance_paid NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (advance_paid >= 0),
+  payment_reference TEXT,
+  paid_at TIMESTAMPTZ,
   status TEXT NOT NULL DEFAULT 'confirmed'
     CHECK (status IN ('pending', 'confirmed', 'cancelled')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -167,6 +172,10 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS upsell_offered BOOLEAN NOT NULL DEFAU
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS handoff_reason TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS booking_code TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_due NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_paid NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_reference TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
 ALTER TABLE bookings ALTER COLUMN booking_code SET DEFAULT concat('RAM-', EXTRACT(YEAR FROM CURRENT_DATE)::int, '-', lpad(nextval('booking_reference_seq')::text, 5, '0'));
 UPDATE bookings SET booking_code = concat('RAM-', EXTRACT(YEAR FROM check_in)::int, '-', lpad(nextval('booking_reference_seq')::text, 5, '0')) WHERE booking_code IS NULL;
 ALTER TABLE bookings ALTER COLUMN booking_code SET NOT NULL;

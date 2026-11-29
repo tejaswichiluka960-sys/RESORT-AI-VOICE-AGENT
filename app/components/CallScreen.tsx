@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import DeluxeRoomPreview from "./DeluxeRoomPreview";
 import RoomQrConcierge from "./RoomQrConcierge";
+import BookingPayment, { type BookingSummary } from "./BookingPayment";
+import MyBookingsPanel from "./MyBookingsPanel";
 
 type Language = "en-IN" | "hi-IN" | "te-IN";
 type MessageRole = "user" | "assistant";
@@ -13,16 +15,7 @@ type ChatMessage = {
   text: string;
 };
 
-type BookingCard = {
-  bookingId: string;
-  bookingCode?: string;
-  roomType: string;
-  checkIn: string;
-  checkOut: string;
-  guests: number;
-  total: number;
-  advanceDue: number;
-};
+type BookingCard = BookingSummary;
 
 type RecognitionResultEvent = {
   resultIndex: number;
@@ -305,13 +298,14 @@ export default function CallScreen({ mode = "public" }: { mode?: "public" | "roo
           if (eventType === "booking" && payload.bookingId && payload.roomType && payload.checkIn && payload.checkOut) {
             setBookingCard({
               bookingId: payload.bookingId,
-              bookingCode: payload.bookingCode,
+              bookingCode: payload.bookingCode ?? payload.bookingId,
               roomType: payload.roomType,
               checkIn: payload.checkIn,
               checkOut: payload.checkOut,
               guests: payload.guests ?? 0,
               total: payload.total ?? 0,
               advanceDue: payload.advanceDue ?? 0,
+              paymentStatus: "pending",
             });
           }
 
@@ -386,6 +380,8 @@ export default function CallScreen({ mode = "public" }: { mode?: "public" | "roo
 
       {mode === "public" && <RoomQrConcierge />}
 
+      {mode === "public" && <MyBookingsPanel />}
+
       <section className="voice-card" aria-label="Resort receptionist call">
         <div className="status-line">
           <span className={`status-dot ${isBusy ? "status-dot-busy" : ""}`} />
@@ -416,13 +412,16 @@ export default function CallScreen({ mode = "public" }: { mode?: "public" | "roo
         </div>
 
         {bookingCard && (
-          <article className="booking-card" aria-label="Booking confirmation card">
-            <span className="message-label">Booking confirmation</span>
-            <strong>{bookingCard.bookingCode ?? bookingCard.bookingId}</strong>
-            <span>{bookingCard.roomType} · {bookingCard.guests} guests</span>
-            <span>{bookingCard.checkIn} to {bookingCard.checkOut}</span>
-            <span>Total INR {bookingCard.total.toLocaleString("en-IN")} · Advance INR {bookingCard.advanceDue.toLocaleString("en-IN")}</span>
-          </article>
+          <>
+            <article className="booking-card" aria-label="Booking confirmation card">
+              <span className="message-label">Booking confirmation</span>
+              <strong>{bookingCard.bookingCode}</strong>
+              <span>{bookingCard.roomType} · {bookingCard.guests} guests</span>
+              <span>{bookingCard.checkIn} to {bookingCard.checkOut}</span>
+              <span>Total INR {bookingCard.total.toLocaleString("en-IN")} · Advance INR {bookingCard.advanceDue.toLocaleString("en-IN")}</span>
+            </article>
+            <BookingPayment booking={bookingCard} />
+          </>
         )}
 
         {error && <p className="error-message" role="alert">{error}</p>}
