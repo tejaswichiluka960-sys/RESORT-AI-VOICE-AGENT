@@ -50,7 +50,7 @@ const guestBreakdownFields = {
 
 export const checkAvailabilityInputSchema = z
   .object({
-    roomType: roomTypeSchema,
+    roomType: roomTypeSchema.optional(),
     guests: guestsSchema,
     ...guestBreakdownFields,
   })
@@ -71,6 +71,13 @@ export type CheckAvailabilityResult = {
   total: number | null;
   unitsAvailable: number;
   priceBreakdown?: PriceCalculation;
+  availableRooms?: Array<{
+    roomType: string;
+    pricePerNight: number;
+    total: number;
+    advanceDue: number;
+    capacity: number;
+  }>;
   reason?: "ROOM_NOT_FOUND" | "CAPACITY_EXCEEDED" | "INVENTORY_MISSING" | "SOLD_OUT";
 };
 
@@ -80,6 +87,37 @@ export async function checkAvailability(
 ): Promise<CheckAvailabilityResult> {
   const parsed = parseToolInput(checkAvailabilityInputSchema, input);
   const nights = nightsBetween(parsed.checkIn, parsed.checkOut);
+  if (!parsed.roomType) {
+    const rooms = await db.query<RoomRow>(
+      "SELECT type, price_per_night, base_guests, capacity FROM rooms ORDER BY price_per_night",
+    );
+    const availableRooms: NonNullable<CheckAvailabilityResult["availableRooms"]> = [];
+    for (const room of rooms.rows) {
+      const result = await checkAvailability({ ...parsed, roomType: room.type }, db);
+      if (result.available && result.total !== null && result.priceBreakdown) {
+        availableRooms.push({
+          roomType: room.type,
+          pricePerNight: result.pricePerNight,
+          total: result.total,
+          advanceDue: result.priceBreakdown.advanceDue,
+          capacity: room.capacity,
+        });
+      }
+    }
+    return {
+      available: availableRooms.length > 0,
+      roomType: "any",
+      checkIn: parsed.checkIn,
+      checkOut: parsed.checkOut,
+      guests: parsed.guests,
+      nights,
+      pricePerNight: 0,
+      total: null,
+      unitsAvailable: availableRooms.length,
+      availableRooms,
+      ...(availableRooms.length ? {} : { reason: "SOLD_OUT" as const }),
+    };
+  }
   const roomResult = await db.query<RoomRow>(
     `SELECT type, price_per_night, capacity
             ,base_guests
@@ -134,21 +172,13 @@ export async function checkAvailability(
     children5To12: parsed.children5To12,
   });
 
-  const inventoryResult = await db.query<InventoryRow & OccupancyRow>(
-    `SELECT i.date,
-            i.units_available,
-            COUNT(b.id)::int AS booked_units
-       FROM inventory i
-       LEFT JOIN bookings b
-         ON b.room_type = i.room_type
-        AND b.status = 'confirmed'
-        AND b.check_in <= i.date
-        AND b.check_out > i.date
-      WHERE i.room_type = $1
-        AND i.date >= $2::date
-        AND i.date < $3::date
-      GROUP BY i.date, i.units_available
-      ORDER BY i.date`,
+  const inventoryResult = await db.query<InventoryRow>(
+    `SELECT date, units_available
+       FROM inventory
+      WHERE room_type = $1
+        AND date >= $2::date
+        AND date < $3::date
+      ORDER BY date`,
     [parsed.roomType, parsed.checkIn, parsed.checkOut],
   );
 
@@ -167,17 +197,8 @@ export async function checkAvailability(
     };
   }
 
-  const unitsAvailable = Math.max(
-    0,
-    Math.min(
-      ...inventoryResult.rows.map(
-        (row) => row.units_available - Number(row.booked_units),
-      ),
-    ),
-  );
-  const available = inventoryResult.rows.every(
-    (row) => row.units_available - Number(row.booked_units) > 0,
-  );
+  const unitsAvailable = Math.max(0, Math.min(...inventoryResult.rows.map((row) => row.units_available)));
+  const available = inventoryResult.rows.every((row) => row.units_available > 0);
 
   return {
     available,
@@ -211,12 +232,14 @@ export const createBookingInputSchema = z
 
 export type CreateBookingResult = {
   bookingId: string;
+  bookingCode: string;
   status: BookingRow["status"];
   roomType: string;
   checkIn: string;
   checkOut: string;
   guests: number;
   total: number;
+  advanceDue: number;
   currency: "INR";
 };
 
@@ -272,29 +295,7 @@ export async function createBooking(
       );
     }
 
-    const occupancyResult = await client.query<OccupancyRow>(
-      `SELECT i.date, COUNT(b.id)::int AS booked_units
-         FROM inventory i
-         LEFT JOIN bookings b
-           ON b.room_type = i.room_type
-          AND b.status = 'confirmed'
-          AND b.check_in <= i.date
-          AND b.check_out > i.date
-        WHERE i.room_type = $1
-          AND i.date >= $2::date
-          AND i.date < $3::date
-        GROUP BY i.date
-        ORDER BY i.date`,
-      [parsed.roomType, parsed.checkIn, parsed.checkOut],
-    );
-
-    const occupancyByDate = new Map(
-      occupancyResult.rows.map((row) => [row.date, Number(row.booked_units)]),
-    );
-    const soldOut = inventoryResult.rows.some(
-      (row) =>
-        row.units_available - (occupancyByDate.get(row.date) ?? 0) <= 0,
-    );
+    const soldOut = inventoryResult.rows.some((row) => row.units_available <= 0);
 
     if (soldOut) {
       throw new ToolError(
@@ -314,13 +315,22 @@ export async function createBooking(
       childrenUnder5: parsed.childrenUnder5,
       children5To12: parsed.children5To12,
     });
+    await client.query(
+      `UPDATE inventory
+          SET units_available = units_available - 1
+        WHERE room_type = $1
+          AND date >= $2::date
+          AND date < $3::date
+          AND units_available > 0`,
+      [parsed.roomType, parsed.checkIn, parsed.checkOut],
+    );
     const bookingResult = await client.query<BookingRow>(
       `INSERT INTO bookings (
          call_id, guest_name, phone, email, room_type,
-         check_in, check_out, guests, total, status
+         check_in, check_out, guests, total, advance_due, status
        )
-       VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $8, $9, 'confirmed')
-       RETURNING id, status, room_type, check_in, check_out, guests, total`,
+       VALUES ($1, $2, $3, $4, $5, $6::date, $7::date, $8, $9, $10, 'confirmed')
+       RETURNING id, booking_code, status, room_type, check_in, check_out, guests, total, advance_due`,
       [
         parsed.callId ?? null,
         parsed.guestName,
@@ -331,6 +341,7 @@ export async function createBooking(
         parsed.checkOut,
         parsed.guests,
         priceBreakdown.total,
+        priceBreakdown.advanceDue,
       ],
     );
     const booking = queryRow(bookingResult.rows, "Booking could not be created.");
@@ -339,12 +350,14 @@ export async function createBooking(
 
     return {
       bookingId: booking.id,
+      bookingCode: booking.booking_code ?? booking.id,
       status: booking.status,
       roomType: booking.room_type,
       checkIn: booking.check_in,
       checkOut: booking.check_out,
       guests: booking.guests,
       total: Number(booking.total),
+      advanceDue: Number(booking.advance_due ?? priceBreakdown.advanceDue),
       currency: "INR",
     };
   } catch (error) {
@@ -356,8 +369,9 @@ export async function createBooking(
 }
 
 export const getBookingInputSchema = z.object({
-  bookingId: z.string().uuid(),
-});
+  bookingId: z.string().uuid().optional(),
+  phone: z.string().trim().min(5).max(40).optional(),
+}).refine((value) => value.bookingId || value.phone, "Provide a booking ID or phone number.");
 
 export async function getBooking(
   input: unknown,
@@ -365,15 +379,18 @@ export async function getBooking(
 ): Promise<BookingRow> {
   const parsed = parseToolInput(getBookingInputSchema, input);
   const result = await db.query<BookingRow>(
-    `SELECT id, call_id, guest_name, phone, email, room_type,
-            check_in, check_out, guests, total, status,
+    `SELECT id, booking_code, call_id, guest_name, phone, email, room_type,
+            check_in, check_out, guests, total, advance_due, status,
             created_at, updated_at
        FROM bookings
-      WHERE id = $1`,
-    [parsed.bookingId],
+      WHERE ($1::uuid IS NOT NULL AND id = $1::uuid)
+         OR ($2::text IS NOT NULL AND phone = $2::text)
+      ORDER BY created_at DESC
+      LIMIT 1`,
+    [parsed.bookingId ?? null, parsed.phone ?? null],
   );
 
-  return queryRow(result.rows, `Booking not found: ${parsed.bookingId}.`);
+  return queryRow(result.rows, "Booking not found for the supplied details.");
 }
 
 export const cancelBookingInputSchema = z.object({
@@ -381,10 +398,15 @@ export const cancelBookingInputSchema = z.object({
   confirmed: z.boolean(),
 });
 
+export type CancelBookingResult = BookingRow & {
+  cancellationCharge: number;
+  refundEligible: boolean;
+};
+
 export async function cancelBooking(
   input: unknown,
-  db: Pick<DbPool, "query"> = getDbPool(),
-): Promise<BookingRow> {
+  db: DbPool = getDbPool(),
+): Promise<CancelBookingResult> {
   const parsed = parseToolInput(cancelBookingInputSchema, input);
 
   if (!parsed.confirmed) {
@@ -394,19 +416,52 @@ export async function cancelBooking(
     );
   }
 
-  const result = await db.query<BookingRow>(
-    `UPDATE bookings
-        SET status = 'cancelled', updated_at = NOW()
-      WHERE id = $1
-        AND status = 'confirmed'
-      RETURNING id, call_id, guest_name, phone, email, room_type,
-                check_in, check_out, guests, total, status,
-                created_at, updated_at`,
-    [parsed.bookingId],
-  );
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<BookingRow>(
+      `SELECT id, booking_code, call_id, guest_name, phone, email, room_type,
+              check_in, check_out, guests, total, advance_due, status,
+              created_at, updated_at
+         FROM bookings
+        WHERE id = $1 AND status = 'confirmed'
+        FOR UPDATE`,
+      [parsed.bookingId],
+    );
+    const booking = queryRow(result.rows, `Confirmed booking not found: ${parsed.bookingId}.`);
+    const roomResult = await client.query<RoomRow>(
+      "SELECT type, price_per_night, capacity FROM rooms WHERE type = $1",
+      [booking.room_type],
+    );
+    const room = queryRow(roomResult.rows, `Room type not found: ${booking.room_type}.`);
+    const checkInMs = Date.parse(`${booking.check_in}T14:00:00.000Z`);
+    const hoursUntilCheckIn = (checkInMs - Date.now()) / (60 * 60 * 1000);
+    const refundEligible = hoursUntilCheckIn > 48;
+    const cancellationCharge = refundEligible ? 0 : Number(room.price_per_night);
 
-  return queryRow(
-    result.rows,
-    `Confirmed booking not found: ${parsed.bookingId}.`,
-  );
+    const updated = await client.query<BookingRow>(
+      `UPDATE bookings
+          SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1
+        RETURNING id, booking_code, call_id, guest_name, phone, email, room_type,
+                  check_in, check_out, guests, total, advance_due, status,
+                  created_at, updated_at`,
+      [parsed.bookingId],
+    );
+    await client.query(
+      `UPDATE inventory
+          SET units_available = units_available + 1
+        WHERE room_type = $1
+          AND date >= $2::date
+          AND date < $3::date`,
+      [booking.room_type, booking.check_in, booking.check_out],
+    );
+    await client.query("COMMIT");
+    return { ...queryRow(updated.rows, "Booking cancellation failed."), cancellationCharge, refundEligible };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

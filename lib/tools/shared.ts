@@ -120,6 +120,7 @@ export type OccupancyRow = {
 
 export type BookingRow = {
   id: string;
+  booking_code?: string;
   call_id: string | null;
   guest_name: string;
   phone: string | null;
@@ -129,6 +130,7 @@ export type BookingRow = {
   check_out: string;
   guests: number;
   total: string | number;
+  advance_due?: string | number;
   status: "pending" | "confirmed" | "cancelled";
   created_at: string;
   updated_at: string;

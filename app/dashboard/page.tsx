@@ -13,12 +13,14 @@ type DashboardData = {
   };
   bookings: Array<{
     id: string;
+    booking_code: string;
     guest_name: string;
     room_type: string;
     check_in: string;
     check_out: string;
     guests: number;
     total: string | number;
+    advance_due: string | number;
     status: string;
   }>;
   handoffs: Array<{
@@ -144,7 +146,7 @@ export default function DashboardPage() {
               {data.bookings.map((booking) => (
                 <article className="booking-row" key={booking.id}>
                   <div><strong>{booking.guest_name}</strong><span>{booking.room_type} · {booking.guests} guests</span></div>
-                  <div><strong>{money.format(Number(booking.total))}</strong><span>{booking.check_in} to {booking.check_out}</span></div>
+                  <div><strong>{money.format(Number(booking.total))}</strong><span>{booking.booking_code} · Advance {money.format(Number(booking.advance_due))}</span><span>{booking.check_in} to {booking.check_out}</span></div>
                   <span className={`booking-status booking-status-${booking.status}`}>{booking.status}</span>
                 </article>
               ))}

@@ -49,12 +49,13 @@ export async function sendBookingConfirmation(
         <h2>Booking confirmed</h2>
         <p>Dear ${guestName},</p>
         <p>Your booking at Ramanji, Unique Resort is confirmed.</p>
-        <p><strong>Booking ID:</strong> ${escapeHtml(input.bookingId)}<br />
+        <p><strong>Booking ID:</strong> ${escapeHtml(input.bookingCode || input.bookingId)}<br />
         <strong>Room:</strong> ${roomType}<br />
         <strong>Check-in:</strong> ${escapeHtml(input.checkIn)}<br />
         <strong>Check-out:</strong> ${escapeHtml(input.checkOut)}<br />
         <strong>Guests:</strong> ${input.guests}<br />
-        <strong>Total:</strong> INR ${input.total.toLocaleString("en-IN")}</p>
+        <strong>Total:</strong> INR ${input.total.toLocaleString("en-IN")}<br />
+        <strong>Advance due:</strong> INR ${input.advanceDue.toLocaleString("en-IN")}</p>
         <p>Please bring a valid government photo ID at check-in.</p>
       `,
     }),

@@ -29,16 +29,18 @@ export async function GET(): Promise<Response> {
       ),
       db.query<{
         id: string;
+        booking_code: string;
         guest_name: string;
         room_type: string;
         check_in: string;
         check_out: string;
         guests: number;
         total: string | number;
+        advance_due: string | number;
         status: string;
       }>(
-        `SELECT id::text, guest_name, room_type, check_in::text,
-                check_out::text, guests, total, status
+        `SELECT id::text, booking_code, guest_name, room_type, check_in::text,
+                check_out::text, guests, total, advance_due, status
            FROM bookings
           ORDER BY created_at DESC
           LIMIT 10`,

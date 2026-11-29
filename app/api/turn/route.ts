@@ -8,6 +8,7 @@ import {
   loadTurns,
   persistTurn,
   turnsToMessages,
+  updateCallState,
 } from "../../../lib/agent/state";
 import type { AgentMessage, AgentToolCall } from "../../../lib/agent/types";
 import { createHandoff, detectHandoffReason } from "../../../lib/tools/handoff";
@@ -53,6 +54,17 @@ export async function POST(request: Request): Promise<Response> {
 
         const detectedHandoffReason = detectHandoffReason(input.message);
         let automaticHandoffNotice = "";
+        const lowerMessage = input.message.toLocaleLowerCase();
+        await updateCallState(callId, {
+          intent: detectedHandoffReason
+            ? "handoff"
+            : /cancel/.test(lowerMessage)
+              ? "cancel"
+              : /book|room|stay|reserve/.test(lowerMessage)
+                ? "booking"
+                : "question",
+          ...(detectedHandoffReason ? { handoffReason: detectedHandoffReason, outcome: "handoff" } : {}),
+        }, db);
         if (detectedHandoffReason) {
           const handoff = await createHandoff(
             {
@@ -140,6 +152,41 @@ export async function POST(request: Request): Promise<Response> {
           for (const toolCall of toolCalls as AgentToolCall[]) {
             const toolStarted = performance.now();
             const result = await executeAgentTool(toolCall, callId);
+            let parsedToolArgs: Record<string, unknown> = {};
+            try {
+              parsedToolArgs = JSON.parse(toolCall.function.arguments || "{}") as Record<string, unknown>;
+            } catch {
+              parsedToolArgs = {};
+            }
+            if (["checkAvailability", "createBooking"].includes(toolCall.function.name)) {
+              const children = [
+                ...Array.from({ length: Math.max(0, Math.min(20, Number(parsedToolArgs.childrenUnder5 ?? 0) || 0)) }, () => ({ ageGroup: "under5" })),
+                ...Array.from({ length: Math.max(0, Math.min(20, Number(parsedToolArgs.children5To12 ?? 0) || 0)) }, () => ({ ageGroup: "5to12" })),
+              ];
+              await updateCallState(callId, {
+                checkIn: typeof parsedToolArgs.checkIn === "string" ? parsedToolArgs.checkIn : undefined,
+                checkOut: typeof parsedToolArgs.checkOut === "string" ? parsedToolArgs.checkOut : undefined,
+                adults: typeof parsedToolArgs.adults === "number" ? parsedToolArgs.adults : undefined,
+                children,
+                roomType: typeof parsedToolArgs.roomType === "string" ? parsedToolArgs.roomType : undefined,
+                guestName: typeof parsedToolArgs.guestName === "string" ? parsedToolArgs.guestName : undefined,
+                phone: typeof parsedToolArgs.phone === "string" ? parsedToolArgs.phone : undefined,
+                email: typeof parsedToolArgs.email === "string" ? parsedToolArgs.email : undefined,
+                confirmed: parsedToolArgs.confirmed === true ? true : undefined,
+              }, db);
+            }
+            if (toolCall.function.name === "recordUpsell") {
+              await updateCallState(callId, { upsellOffered: true }, db);
+            }
+            if (toolCall.function.name === "createBooking" && result && typeof result === "object" && "result" in result) {
+              const toolResult = (result as { result?: { bookingId?: string; total?: number; advanceDue?: number } }).result;
+              await updateCallState(callId, {
+                bookingId: toolResult?.bookingId,
+                confirmed: true,
+                quote: toolResult,
+                outcome: "booked",
+              }, db);
+            }
             const toolMs = Math.round(performance.now() - toolStarted);
             const resultText = JSON.stringify(result);
             messages.push({

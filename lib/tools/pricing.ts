@@ -22,6 +22,7 @@ export type PriceCalculation = {
   taxableSubtotal: number;
   gst: number;
   total: number;
+  advanceDue: number;
   guests: number;
   adults: number;
   childrenUnder5: number;
@@ -124,6 +125,7 @@ export function calculatePrice(input: {
     taxableSubtotal: centsToAmount(taxableSubtotalCents),
     gst: centsToAmount(gstCents),
     total: centsToAmount(taxableSubtotalCents + gstCents),
+    advanceDue: Math.round(centsToAmount(taxableSubtotalCents + gstCents) * 0.3),
     guests: input.guests,
     ...breakdown,
   };

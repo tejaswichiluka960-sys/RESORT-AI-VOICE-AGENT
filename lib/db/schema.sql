@@ -1,4 +1,5 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SEQUENCE IF NOT EXISTS booking_reference_seq;
 
 CREATE TABLE IF NOT EXISTS rooms (
   id BIGSERIAL PRIMARY KEY,
@@ -23,12 +24,27 @@ CREATE TABLE IF NOT EXISTS calls (
   started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   language TEXT NOT NULL DEFAULT 'en-IN',
   outcome TEXT,
+  intent TEXT,
+  check_in DATE,
+  check_out DATE,
+  adults INTEGER,
+  children JSONB NOT NULL DEFAULT '[]'::JSONB,
+  room_type TEXT,
+  guest_name TEXT,
+  phone TEXT,
+  email TEXT,
+  quote JSONB,
+  confirmed BOOLEAN NOT NULL DEFAULT FALSE,
+  booking_id UUID,
+  upsell_offered BOOLEAN NOT NULL DEFAULT FALSE,
+  handoff_reason TEXT,
   duration_seconds INTEGER CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  booking_code TEXT NOT NULL UNIQUE DEFAULT concat('RAM-', EXTRACT(YEAR FROM CURRENT_DATE)::int, '-', lpad(nextval('booking_reference_seq')::text, 5, '0')),
   call_id UUID REFERENCES calls(id) ON DELETE SET NULL,
   guest_name TEXT NOT NULL,
   phone TEXT,
@@ -38,6 +54,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   check_out DATE NOT NULL,
   guests INTEGER NOT NULL CHECK (guests > 0),
   total NUMERIC(12, 2) NOT NULL CHECK (total >= 0),
+  advance_due NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (advance_due >= 0),
   status TEXT NOT NULL DEFAULT 'confirmed'
     CHECK (status IN ('pending', 'confirmed', 'cancelled')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -91,3 +108,24 @@ CREATE INDEX IF NOT EXISTS calls_started_at_idx
 
 CREATE INDEX IF NOT EXISTS handoffs_status_created_at_idx
   ON handoffs (status, created_at DESC);
+
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS intent TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS check_in DATE;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS check_out DATE;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS adults INTEGER;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS children JSONB NOT NULL DEFAULT '[]'::JSONB;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS room_type TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS guest_name TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS quote JSONB;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS confirmed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS booking_id UUID;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS upsell_offered BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS handoff_reason TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS booking_code TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_due NUMERIC(12, 2) NOT NULL DEFAULT 0;
+ALTER TABLE bookings ALTER COLUMN booking_code SET DEFAULT concat('RAM-', EXTRACT(YEAR FROM CURRENT_DATE)::int, '-', lpad(nextval('booking_reference_seq')::text, 5, '0'));
+UPDATE bookings SET booking_code = concat('RAM-', EXTRACT(YEAR FROM check_in)::int, '-', lpad(nextval('booking_reference_seq')::text, 5, '0')) WHERE booking_code IS NULL;
+ALTER TABLE bookings ALTER COLUMN booking_code SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_booking_code_idx ON bookings (booking_code);

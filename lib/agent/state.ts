@@ -10,6 +10,57 @@ type StoredTurn = {
   stage_timings: unknown;
 };
 
+export type CallStatePatch = {
+  intent?: string;
+  checkIn?: string;
+  checkOut?: string;
+  adults?: number;
+  children?: unknown[];
+  roomType?: string;
+  guestName?: string;
+  phone?: string | null;
+  email?: string | null;
+  quote?: unknown;
+  confirmed?: boolean;
+  bookingId?: string;
+  upsellOffered?: boolean;
+  handoffReason?: string;
+  outcome?: string;
+};
+
+export async function updateCallState(
+  callId: string,
+  patch: CallStatePatch,
+  db: DbQueryable = getDbPool(),
+): Promise<void> {
+  const assignments: string[] = [];
+  const values: unknown[] = [];
+  const add = (column: string, value: unknown, cast = "") => {
+    values.push(cast === "jsonb" ? JSON.stringify(value) : value);
+    assignments.push(`${column} = $${values.length}${cast ? `::${cast}` : ""}`);
+  };
+
+  if (patch.intent !== undefined) add("intent", patch.intent);
+  if (patch.checkIn !== undefined) add("check_in", patch.checkIn);
+  if (patch.checkOut !== undefined) add("check_out", patch.checkOut);
+  if (patch.adults !== undefined) add("adults", patch.adults);
+  if (patch.children !== undefined) add("children", patch.children, "jsonb");
+  if (patch.roomType !== undefined) add("room_type", patch.roomType);
+  if (patch.guestName !== undefined) add("guest_name", patch.guestName);
+  if (patch.phone !== undefined) add("phone", patch.phone);
+  if (patch.email !== undefined) add("email", patch.email);
+  if (patch.quote !== undefined) add("quote", patch.quote, "jsonb");
+  if (patch.confirmed !== undefined) add("confirmed", patch.confirmed);
+  if (patch.bookingId !== undefined) add("booking_id", patch.bookingId);
+  if (patch.upsellOffered !== undefined) add("upsell_offered", patch.upsellOffered);
+  if (patch.handoffReason !== undefined) add("handoff_reason", patch.handoffReason);
+  if (patch.outcome !== undefined) add("outcome", patch.outcome);
+  if (!assignments.length) return;
+
+  values.push(callId);
+  await db.query(`UPDATE calls SET ${assignments.join(", ")} WHERE id = $${values.length}`, values);
+}
+
 export async function ensureCall(
   requestedCallId: string | undefined,
   language: string,

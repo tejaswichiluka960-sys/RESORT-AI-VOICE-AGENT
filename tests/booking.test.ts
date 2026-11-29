@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cancelBooking,
   checkAvailability,
   createBooking,
   type CreateBookingResult,
@@ -65,8 +66,8 @@ describe("checkAvailability", () => {
     const db = new FakeQuery([
       [{ type: "Standard Room", price_per_night: "5000.00", capacity: 2 }],
       [
-        { date: "2026-12-10", units_available: 3, booked_units: 0 },
-        { date: "2026-12-11", units_available: 3, booked_units: 1 },
+        { date: "2026-12-10", units_available: 2 },
+        { date: "2026-12-11", units_available: 2 },
       ],
     ]);
 
@@ -83,8 +84,8 @@ describe("checkAvailability", () => {
     const db = new FakeQuery([
       [{ type: "Standard Room", price_per_night: "5000.00", capacity: 2 }],
       [
-        { date: "2026-12-10", units_available: 1, booked_units: 1 },
-        { date: "2026-12-11", units_available: 1, booked_units: 0 },
+        { date: "2026-12-10", units_available: 0 },
+        { date: "2026-12-11", units_available: 1 },
       ],
     ]);
 
@@ -116,18 +117,18 @@ describe("createBooking", () => {
         { date: "2026-12-11", units_available: 3 },
       ],
       [
-        { date: "2026-12-10", booked_units: 0 },
-        { date: "2026-12-11", booked_units: 1 },
       ],
       [
         {
           id: "11111111-1111-4111-8111-111111111111",
+          booking_code: "RAM-2026-00001",
           status: "confirmed",
           room_type: "Standard Room",
           check_in: "2026-12-10",
           check_out: "2026-12-12",
           guests: 2,
           total: "11200.00",
+          advance_due: "3360.00",
         },
       ],
       [],
@@ -138,12 +139,14 @@ describe("createBooking", () => {
 
     expect(result).toEqual<CreateBookingResult>({
       bookingId: "11111111-1111-4111-8111-111111111111",
+      bookingCode: "RAM-2026-00001",
       status: "confirmed",
       roomType: "Standard Room",
       checkIn: "2026-12-10",
       checkOut: "2026-12-12",
       guests: 2,
       total: 11200,
+      advanceDue: 3360,
       currency: "INR",
     });
     expect(client.statements[0]).toBe("BEGIN");
@@ -155,12 +158,8 @@ describe("createBooking", () => {
       [],
       [{ type: "Standard Room", price_per_night: "5000.00", capacity: 2 }],
       [
-        { date: "2026-12-10", units_available: 1 },
+        { date: "2026-12-10", units_available: 0 },
         { date: "2026-12-11", units_available: 1 },
-      ],
-      [
-        { date: "2026-12-10", booked_units: 1 },
-        { date: "2026-12-11", booked_units: 0 },
       ],
     ]);
     const db = new FakePool([], client);
@@ -169,6 +168,62 @@ describe("createBooking", () => {
       code: "SOLD_OUT",
     });
     expect(client.statements.at(-1)).toBe("ROLLBACK");
+  });
+});
+
+describe("cancellation policy", () => {
+  it("restores inventory and allows a free cancellation more than 48 hours before check-in", async () => {
+    const client = new FakeClient([
+      [],
+      [{
+        id: "11111111-1111-4111-8111-111111111111",
+        booking_code: "RAM-2027-00001",
+        call_id: null,
+        guest_name: "Asha Rao",
+        phone: null,
+        email: null,
+        room_type: "Garden Room",
+        check_in: "2027-01-10",
+        check_out: "2027-01-12",
+        guests: 2,
+        total: "10080.00",
+        advance_due: "3024.00",
+        status: "confirmed",
+        created_at: "2026-11-29T00:00:00.000Z",
+        updated_at: "2026-11-29T00:00:00.000Z",
+      }],
+      [{ type: "Garden Room", price_per_night: "4500.00", capacity: 2 }],
+      [{
+        id: "11111111-1111-4111-8111-111111111111",
+        booking_code: "RAM-2027-00001",
+        call_id: null,
+        guest_name: "Asha Rao",
+        phone: null,
+        email: null,
+        room_type: "Garden Room",
+        check_in: "2027-01-10",
+        check_out: "2027-01-12",
+        guests: 2,
+        total: "10080.00",
+        advance_due: "3024.00",
+        status: "cancelled",
+        created_at: "2026-11-29T00:00:00.000Z",
+        updated_at: "2026-11-29T00:00:00.000Z",
+      }],
+      [],
+      [],
+    ]);
+    const db = new FakePool([], client);
+
+    await expect(cancelBooking({
+      bookingId: "11111111-1111-4111-8111-111111111111",
+      confirmed: true,
+    }, db)).resolves.toMatchObject({
+      status: "cancelled",
+      cancellationCharge: 0,
+      refundEligible: true,
+    });
+    expect(client.statements).toContain("COMMIT");
   });
 });
 
@@ -187,6 +242,7 @@ describe("Ramanji pricing rules", () => {
     expect(result.longStayDiscount).toBe(1800);
     expect(result.gst).toBe(1944);
     expect(result.total).toBe(18144);
+    expect(result.advanceDue).toBe(5443);
   });
 
   it("applies peak surcharge and age-based extra guest pricing", () => {

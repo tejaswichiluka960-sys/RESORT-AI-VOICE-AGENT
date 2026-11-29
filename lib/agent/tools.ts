@@ -75,7 +75,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         type: "object",
         additionalProperties: false,
         properties: {
-          roomType: { type: "string" },
+          roomType: { type: "string", description: "Optional preferred room type. Omit to receive all available room options." },
           checkIn: date,
           checkOut: date,
           guests: { type: "integer", minimum: 1, maximum: 20 },
@@ -83,7 +83,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
           childrenUnder5: { type: "integer", minimum: 0, maximum: 20 },
           children5To12: { type: "integer", minimum: 0, maximum: 20 },
         },
-        required: ["roomType", "checkIn", "checkOut", "guests"],
+        required: ["checkIn", "checkOut", "guests"],
       },
     },
   },
@@ -127,8 +127,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       parameters: {
         type: "object",
         additionalProperties: false,
-        properties: { bookingId: { type: "string", format: "uuid" } },
-        required: ["bookingId"],
+        properties: { bookingId: { type: "string", format: "uuid" }, phone: { type: "string" } },
+        required: [],
       },
     },
   },

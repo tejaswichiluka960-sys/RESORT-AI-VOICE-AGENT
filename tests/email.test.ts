@@ -3,12 +3,14 @@ import { sendBookingConfirmation } from "../lib/notify/email";
 
 const booking = {
   bookingId: "11111111-1111-4111-8111-111111111111",
+  bookingCode: "RAM-2027-00001",
   status: "confirmed" as const,
   roomType: "Garden Room",
   checkIn: "2027-01-10",
   checkOut: "2027-01-12",
   guests: 2,
   total: 10080,
+  advanceDue: 3024,
   currency: "INR" as const,
   guestName: "Asha Rao",
   email: "asha@example.com",
