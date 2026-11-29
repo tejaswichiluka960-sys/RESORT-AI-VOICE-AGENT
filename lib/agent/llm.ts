@@ -9,6 +9,9 @@ type CompletionOptions = {
   stream?: boolean;
 };
 
+const MAX_PROVIDER_RETRIES = 2;
+const DEFAULT_MAX_OUTPUT_TOKENS = 900;
+
 function getProviderConfig(): { baseUrl: string; apiKey: string; model: string } {
   const apiKey = process.env.LLM_API_KEY;
 
@@ -32,13 +35,23 @@ function completionPayload(
   messages: AgentMessage[],
   options: CompletionOptions,
 ): Record<string, unknown> {
+  const configuredMaxTokens = Number(process.env.LLM_MAX_OUTPUT_TOKENS ?? DEFAULT_MAX_OUTPUT_TOKENS);
+  const maxTokens = Number.isInteger(configuredMaxTokens) && configuredMaxTokens >= 256 && configuredMaxTokens <= 4096
+    ? configuredMaxTokens
+    : DEFAULT_MAX_OUTPUT_TOKENS;
+
   return {
     model: getProviderConfig().model,
     messages,
     temperature: 0.2,
+    max_tokens: maxTokens,
     ...(options.tools?.length ? { tools: options.tools } : {}),
     ...(options.stream ? { stream: true } : { stream: false }),
   };
+}
+
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 async function providerRequest(
@@ -46,21 +59,32 @@ async function providerRequest(
   options: CompletionOptions,
 ): Promise<Response> {
   const config = getProviderConfig();
-  const response = await fetch(`${config.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(completionPayload(messages, options)),
-  });
+  for (let attempt = 0; attempt <= MAX_PROVIDER_RETRIES; attempt += 1) {
+    const response = await fetch(`${config.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(completionPayload(messages, options)),
+    });
 
-  if (!response.ok) {
+    if (response.ok) return response;
+
     const body = await response.text();
+    if (response.status === 429 && attempt < MAX_PROVIDER_RETRIES) {
+      const retryAfterSeconds = Number(response.headers.get("retry-after") ?? "1");
+      const retryAfterMs = Number.isFinite(retryAfterSeconds)
+        ? Math.min(Math.max(retryAfterSeconds * 1000 + 100, 500), 5000)
+        : 1200;
+      await wait(retryAfterMs);
+      continue;
+    }
+
     throw new Error(`LLM provider returned ${response.status}: ${body.slice(0, 500)}`);
   }
 
-  return response;
+  throw new Error("LLM provider request could not be completed.");
 }
 
 export async function requestCompletion(
