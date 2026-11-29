@@ -91,6 +91,22 @@ CREATE TABLE IF NOT EXISTS handoffs (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS service_requests (
+  id BIGSERIAL PRIMARY KEY,
+  call_id UUID NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+  category TEXT NOT NULL CHECK (category IN ('spa', 'restaurant', 'activity')),
+  service TEXT NOT NULL,
+  requested_date DATE NOT NULL,
+  requested_time TIME NOT NULL,
+  party_size INTEGER NOT NULL CHECK (party_size > 0 AND party_size <= 20),
+  guest_name TEXT,
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'requested'
+    CHECK (status IN ('requested', 'confirmed', 'cancelled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS inventory_date_idx
   ON inventory (date);
 
@@ -108,6 +124,12 @@ CREATE INDEX IF NOT EXISTS calls_started_at_idx
 
 CREATE INDEX IF NOT EXISTS handoffs_status_created_at_idx
   ON handoffs (status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS service_requests_date_idx
+  ON service_requests (requested_date, requested_time);
+
+CREATE INDEX IF NOT EXISTS service_requests_call_id_idx
+  ON service_requests (call_id, created_at DESC);
 
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intent TEXT;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS check_in DATE;

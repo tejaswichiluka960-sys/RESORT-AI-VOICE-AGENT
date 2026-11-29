@@ -8,6 +8,7 @@ import { retrieveResortInfo } from "../rag/retrieve";
 import { createHandoff } from "../tools/handoff";
 import { sendBookingConfirmation } from "../notify/email";
 import { recordUpsell } from "../tools/upsell";
+import { createServiceRequest } from "../tools/service-request";
 import { ToolError } from "../tools/shared";
 import type { AgentToolCall, AgentToolDefinition } from "./types";
 
@@ -18,6 +19,30 @@ const date = {
 };
 
 export const AGENT_TOOLS: AgentToolDefinition[] = [
+  {
+    type: "function",
+    function: {
+      name: "createServiceRequest",
+      description: "Record a reservation request for the spa, restaurant, or an activity. Use only approved services and never promise availability; the resort team confirms the request.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          category: { type: "string", enum: ["spa", "restaurant", "activity"] },
+          service: {
+            type: "string",
+            enum: ["spa_couple_package", "spa_single_massage", "restaurant_breakfast", "restaurant_lunch", "restaurant_dinner", "guided_nature_walk", "kayaking", "bonfire_evening", "cooking_class"],
+          },
+          requestedDate: date,
+          requestedTime: { type: "string", pattern: "^\\d{2}:\\d{2}$", description: "Required for spa and restaurant requests. Fixed-time activities use their approved time." },
+          partySize: { type: "integer", minimum: 1, maximum: 20 },
+          guestName: { type: "string" },
+          notes: { type: "string" },
+        },
+        required: ["category", "service", "requestedDate", "partySize"],
+      },
+    },
+  },
   {
     type: "function",
     function: {
@@ -167,6 +192,11 @@ export async function executeAgentTool(
 
   try {
     switch (toolCall.function.name) {
+      case "createServiceRequest":
+        return {
+          ok: true,
+          result: await createServiceRequest({ ...(args as Record<string, unknown>), callId }),
+        };
       case "recordUpsell":
         return {
           ok: true,

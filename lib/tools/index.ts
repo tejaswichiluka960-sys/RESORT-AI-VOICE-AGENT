@@ -9,3 +9,8 @@ export {
   getBookingInputSchema,
 } from "./booking";
 export { ToolError } from "./shared";
+export {
+  createServiceRequest,
+  serviceRequestInputSchema,
+  serviceCatalog,
+} from "./service-request";
