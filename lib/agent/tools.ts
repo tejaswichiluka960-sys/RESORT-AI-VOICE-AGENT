@@ -9,6 +9,7 @@ import { createHandoff } from "../tools/handoff";
 import { sendBookingConfirmation } from "../notify/email";
 import { recordUpsell } from "../tools/upsell";
 import { createServiceRequest } from "../tools/service-request";
+import { createGuestRequest } from "../tools/guest-request";
 import { ToolError } from "../tools/shared";
 import type { AgentToolCall, AgentToolDefinition } from "./types";
 
@@ -19,6 +20,25 @@ const date = {
 };
 
 export const AGENT_TOOLS: AgentToolDefinition[] = [
+  {
+    type: "function",
+    function: {
+      name: "createGuestRequest",
+      description: "Record a guest request for housekeeping, transport, or late checkout. Collect the date and request details first. This creates a request for staff confirmation and never guarantees completion or availability.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          requestType: { type: "string", enum: ["housekeeping", "transport", "late_checkout"] },
+          requestedDate: date,
+          requestedTime: { type: "string", pattern: "^\\d{2}:\\d{2}$", description: "Required for transport. Late checkout defaults to 15:00." },
+          guestName: { type: "string" },
+          notes: { type: "string", minLength: 1, description: "Housekeeping details, transport destination/pickup details, or late-checkout context." },
+        },
+        required: ["requestType", "requestedDate", "notes"],
+      },
+    },
+  },
   {
     type: "function",
     function: {
@@ -192,6 +212,11 @@ export async function executeAgentTool(
 
   try {
     switch (toolCall.function.name) {
+      case "createGuestRequest":
+        return {
+          ok: true,
+          result: await createGuestRequest({ ...(args as Record<string, unknown>), callId }),
+        };
       case "createServiceRequest":
         return {
           ok: true,

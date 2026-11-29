@@ -107,6 +107,20 @@ CREATE TABLE IF NOT EXISTS service_requests (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS guest_requests (
+  id BIGSERIAL PRIMARY KEY,
+  call_id UUID NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+  request_type TEXT NOT NULL CHECK (request_type IN ('housekeeping', 'transport', 'late_checkout')),
+  requested_date DATE,
+  requested_time TIME,
+  guest_name TEXT,
+  notes TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'requested'
+    CHECK (status IN ('requested', 'confirmed', 'completed', 'cancelled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS inventory_date_idx
   ON inventory (date);
 
@@ -130,6 +144,12 @@ CREATE INDEX IF NOT EXISTS service_requests_date_idx
 
 CREATE INDEX IF NOT EXISTS service_requests_call_id_idx
   ON service_requests (call_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS guest_requests_status_created_at_idx
+  ON guest_requests (status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS guest_requests_call_id_idx
+  ON guest_requests (call_id, created_at DESC);
 
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS intent TEXT;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS check_in DATE;

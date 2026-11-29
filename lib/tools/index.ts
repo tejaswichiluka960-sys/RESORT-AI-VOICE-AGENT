@@ -14,3 +14,8 @@ export {
   serviceRequestInputSchema,
   serviceCatalog,
 } from "./service-request";
+export {
+  createGuestRequest,
+  guestRequestInputSchema,
+  guestRequestTypeSchema,
+} from "./guest-request";
