@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import DeluxeRoomPreview from "./DeluxeRoomPreview";
 import ServiceRequestPanel from "./ServiceRequestPanel";
+import RoomQrConcierge from "./RoomQrConcierge";
 
 type Language = "en-IN" | "hi-IN" | "te-IN";
 type MessageRole = "user" | "assistant";
@@ -62,7 +63,7 @@ function messageId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function CallScreen() {
+export default function CallScreen({ mode = "public" }: { mode?: "public" | "room" }) {
   const [language, setLanguage] = useState<Language>("en-IN");
   const [callId, setCallId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -365,8 +366,8 @@ export default function CallScreen() {
     <main className="call-shell">
       <header className="call-header">
         <div>
-          <p className="eyebrow">Resort AI Voice Agent</p>
-          <h1>How can we make your stay memorable?</h1>
+            <p className="eyebrow">{mode === "room" ? "Ramanji in-room concierge" : "Resort AI Voice Agent"}</p>
+            <h1>{mode === "room" ? "How can we help from your room?" : "How can we make your stay memorable?"}</h1>
         </div>
         <label className="language-control">
           <span>Language</span>
@@ -387,6 +388,8 @@ export default function CallScreen() {
       <DeluxeRoomPreview />
 
       <ServiceRequestPanel callId={callId} language={language} />
+
+      {mode === "public" && <RoomQrConcierge />}
 
       <section className="voice-card" aria-label="Resort receptionist call">
         <div className="status-line">
