@@ -10,6 +10,7 @@ import { sendBookingConfirmation } from "../notify/email";
 import { recordUpsell } from "../tools/upsell";
 import { createServiceRequest } from "../tools/service-request";
 import { createGuestRequest } from "../tools/guest-request";
+import { getPricingGuidance } from "../tools/pricing-guidance";
 import { ToolError } from "../tools/shared";
 import type { AgentToolCall, AgentToolDefinition } from "./types";
 
@@ -20,6 +21,28 @@ const date = {
 };
 
 export const AGENT_TOOLS: AgentToolDefinition[] = [
+  {
+    type: "function",
+    function: {
+      name: "getPricingGuidance",
+      description: "Explain a live room quote and compare nearby available dates for a lower total. Use when the caller asks why the price changed, asks about discounts, or wants cheaper dates. Use returned prices only.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          roomType: { type: "string" },
+          checkIn: date,
+          checkOut: date,
+          guests: { type: "integer", minimum: 1, maximum: 20 },
+          adults: { type: "integer", minimum: 1, maximum: 20 },
+          childrenUnder5: { type: "integer", minimum: 0, maximum: 20 },
+          children5To12: { type: "integer", minimum: 0, maximum: 20 },
+          searchDays: { type: "integer", minimum: 1, maximum: 14, description: "Nearby date search window on each side; default 7." },
+        },
+        required: ["roomType", "checkIn", "checkOut", "guests"],
+      },
+    },
+  },
   {
     type: "function",
     function: {
@@ -212,6 +235,11 @@ export async function executeAgentTool(
 
   try {
     switch (toolCall.function.name) {
+      case "getPricingGuidance":
+        return {
+          ok: true,
+          result: await getPricingGuidance(args),
+        };
       case "createGuestRequest":
         return {
           ok: true,
