@@ -11,6 +11,17 @@ type ChatMessage = {
   text: string;
 };
 
+type BookingCard = {
+  bookingId: string;
+  bookingCode?: string;
+  roomType: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  total: number;
+  advanceDue: number;
+};
+
 type RecognitionResultEvent = {
   resultIndex: number;
   results: ArrayLike<{
@@ -52,6 +63,7 @@ function messageId(): string {
 export default function CallScreen() {
   const [language, setLanguage] = useState<Language>("en-IN");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [bookingCard, setBookingCard] = useState<BookingCard | null>(null);
   const [interimTranscript, setInterimTranscript] = useState("");
   const [typedMessage, setTypedMessage] = useState("");
   const [isListening, setIsListening] = useState(false);
@@ -277,7 +289,29 @@ export default function CallScreen() {
             callId?: string;
             text?: string;
             message?: string;
+            bookingId?: string;
+            bookingCode?: string;
+            roomType?: string;
+            checkIn?: string;
+            checkOut?: string;
+            guests?: number;
+            total?: number;
+            advanceDue?: number;
           };
+
+          const eventType = event.split(/\r?\n/).find((line) => line.startsWith("event:"))?.slice(6).trim();
+          if (eventType === "booking" && payload.bookingId && payload.roomType && payload.checkIn && payload.checkOut) {
+            setBookingCard({
+              bookingId: payload.bookingId,
+              bookingCode: payload.bookingCode,
+              roomType: payload.roomType,
+              checkIn: payload.checkIn,
+              checkOut: payload.checkOut,
+              guests: payload.guests ?? 0,
+              total: payload.total ?? 0,
+              advanceDue: payload.advanceDue ?? 0,
+            });
+          }
 
           if (payload.callId) {
             callIdRef.current = payload.callId;
@@ -374,6 +408,16 @@ export default function CallScreen() {
             </article>
           )}
         </div>
+
+        {bookingCard && (
+          <article className="booking-card" aria-label="Booking confirmation card">
+            <span className="message-label">Booking confirmation</span>
+            <strong>{bookingCard.bookingCode ?? bookingCard.bookingId}</strong>
+            <span>{bookingCard.roomType} · {bookingCard.guests} guests</span>
+            <span>{bookingCard.checkIn} to {bookingCard.checkOut}</span>
+            <span>Total INR {bookingCard.total.toLocaleString("en-IN")} · Advance INR {bookingCard.advanceDue.toLocaleString("en-IN")}</span>
+          </article>
+        )}
 
         {error && <p className="error-message" role="alert">{error}</p>}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHandoff, detectHandoffReason } from "../lib/tools/handoff";
+import { createHandoff, detectHandoffReason, signalsMisunderstanding } from "../lib/tools/handoff";
 import type { DbQueryable } from "../lib/tools/shared";
 
 class FakeDb implements DbQueryable {
@@ -23,6 +23,11 @@ describe("handoff detection", () => {
 
   it("does not classify an ordinary question as a handoff", () => {
     expect(detectHandoffReason("What time is breakfast?")).toBeUndefined();
+  });
+
+  it("recognizes repeated misunderstanding signals", () => {
+    expect(signalsMisunderstanding("I do not understand, please repeat that.")).toBe(true);
+    expect(signalsMisunderstanding("What time is breakfast?")).toBe(false);
   });
 });
 

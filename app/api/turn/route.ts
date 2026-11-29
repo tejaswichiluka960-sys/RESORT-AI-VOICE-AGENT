@@ -11,7 +11,7 @@ import {
   updateCallState,
 } from "../../../lib/agent/state";
 import type { AgentMessage, AgentToolCall } from "../../../lib/agent/types";
-import { createHandoff, detectHandoffReason } from "../../../lib/tools/handoff";
+import { createHandoff, detectHandoffReason, signalsMisunderstanding } from "../../../lib/tools/handoff";
 
 export const runtime = "nodejs";
 
@@ -52,7 +52,11 @@ export async function POST(request: Request): Promise<Response> {
         const history = await loadTurns(callId, db);
         await persistTurn(callId, "user", input.message, [], {}, db);
 
-        const detectedHandoffReason = detectHandoffReason(input.message);
+        const previousUserMessages = history.filter((turn) => turn.role === "user");
+        const repeatedMisunderstanding = signalsMisunderstanding(input.message) &&
+          signalsMisunderstanding(previousUserMessages.at(-1)?.text ?? "");
+        const detectedHandoffReason = detectHandoffReason(input.message) ??
+          (repeatedMisunderstanding ? "repeated_misunderstanding" : undefined);
         let automaticHandoffNotice = "";
         const lowerMessage = input.message.toLocaleLowerCase();
         await updateCallState(callId, {
@@ -180,6 +184,7 @@ export async function POST(request: Request): Promise<Response> {
             }
             if (toolCall.function.name === "createBooking" && result && typeof result === "object" && "result" in result) {
               const toolResult = (result as { result?: { bookingId?: string; total?: number; advanceDue?: number } }).result;
+              if (toolResult) controller.enqueue(sseEvent("booking", toolResult));
               await updateCallState(callId, {
                 bookingId: toolResult?.bookingId,
                 confirmed: true,

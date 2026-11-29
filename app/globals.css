@@ -128,6 +128,17 @@ body {
   line-height: 1.6;
 }
 
+.booking-card {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 1.25rem 1rem;
+  padding: 1rem;
+  border: 1px solid #b9d6c0;
+  border-radius: 0.9rem;
+  background: #eef8f0;
+  color: #28583a;
+}
+
 .message {
   width: min(82%, 42rem);
   padding: 0.9rem 1rem;

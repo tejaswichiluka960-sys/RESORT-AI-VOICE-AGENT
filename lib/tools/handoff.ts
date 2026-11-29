@@ -84,3 +84,7 @@ export function detectHandoffReason(message: string): z.infer<typeof handoffReas
 
   return undefined;
 }
+
+export function signalsMisunderstanding(message: string): boolean {
+  return /i don't understand|i do not understand|not clear|repeat that|say that again|you misunderstood|wrong information|what do you mean/.test(message.toLocaleLowerCase());
+}
