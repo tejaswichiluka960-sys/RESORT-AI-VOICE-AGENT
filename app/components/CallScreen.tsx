@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import DeluxeRoomPreview from "./DeluxeRoomPreview";
-import ServiceRequestPanel from "./ServiceRequestPanel";
 import RoomQrConcierge from "./RoomQrConcierge";
 
 type Language = "en-IN" | "hi-IN" | "te-IN";
@@ -65,7 +64,6 @@ function messageId(): string {
 
 export default function CallScreen({ mode = "public" }: { mode?: "public" | "room" }) {
   const [language, setLanguage] = useState<Language>("en-IN");
-  const [callId, setCallId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [bookingCard, setBookingCard] = useState<BookingCard | null>(null);
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -319,7 +317,6 @@ export default function CallScreen({ mode = "public" }: { mode?: "public" | "roo
 
           if (payload.callId) {
             callIdRef.current = payload.callId;
-            setCallId(payload.callId);
           }
 
           if (payload.text) {
@@ -386,8 +383,6 @@ export default function CallScreen({ mode = "public" }: { mode?: "public" | "roo
       </header>
 
       <DeluxeRoomPreview />
-
-      <ServiceRequestPanel callId={callId} language={language} />
 
       {mode === "public" && <RoomQrConcierge />}
 
