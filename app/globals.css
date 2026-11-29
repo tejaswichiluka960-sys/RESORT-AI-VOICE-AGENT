@@ -231,6 +231,115 @@ body {
   text-align: center;
 }
 
+.service-panel {
+  margin-bottom: 1.5rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--panel);
+  box-shadow: 0 1rem 2.5rem rgb(59 47 34 / 7%);
+}
+
+.service-panel-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.service-panel-heading h2 {
+  margin: 0.35rem 0 0;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.service-panel-heading p:not(.eyebrow) {
+  margin: 0.65rem 0 0;
+  color: var(--muted);
+}
+
+.service-panel-note {
+  padding: 0.45rem 0.65rem;
+  border-radius: 999px;
+  background: #fff6e8;
+  color: #7a4e24;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.service-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.service-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--foreground);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.service-form input,
+.service-form select,
+.service-form textarea {
+  width: 100%;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: #fff;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 400;
+}
+
+.service-form textarea {
+  resize: vertical;
+}
+
+.service-form small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.service-form-wide {
+  grid-column: 1 / -1;
+}
+
+.service-form-actions {
+  display: grid;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.service-form-actions button {
+  justify-self: start;
+  padding: 0.85rem 1.1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--foreground);
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.service-form-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.service-success {
+  margin: 0;
+  color: #31734a;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
 .voice-card {
   overflow: hidden;
   border: 1px solid var(--border);
@@ -473,6 +582,18 @@ body {
 
   .room-option-grid {
     grid-template-columns: 1fr;
+  }
+
+  .service-panel-heading {
+    flex-direction: column;
+  }
+
+  .service-form {
+    grid-template-columns: 1fr;
+  }
+
+  .service-form-wide {
+    grid-column: auto;
   }
 
   .language-control {

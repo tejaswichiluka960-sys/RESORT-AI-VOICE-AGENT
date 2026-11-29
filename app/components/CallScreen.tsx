@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import DeluxeRoomPreview from "./DeluxeRoomPreview";
+import ServiceRequestPanel from "./ServiceRequestPanel";
 
 type Language = "en-IN" | "hi-IN" | "te-IN";
 type MessageRole = "user" | "assistant";
@@ -63,6 +64,7 @@ function messageId(): string {
 
 export default function CallScreen() {
   const [language, setLanguage] = useState<Language>("en-IN");
+  const [callId, setCallId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [bookingCard, setBookingCard] = useState<BookingCard | null>(null);
   const [interimTranscript, setInterimTranscript] = useState("");
@@ -316,6 +318,7 @@ export default function CallScreen() {
 
           if (payload.callId) {
             callIdRef.current = payload.callId;
+            setCallId(payload.callId);
           }
 
           if (payload.text) {
@@ -382,6 +385,8 @@ export default function CallScreen() {
       </header>
 
       <DeluxeRoomPreview />
+
+      <ServiceRequestPanel callId={callId} language={language} />
 
       <section className="voice-card" aria-label="Resort receptionist call">
         <div className="status-line">
