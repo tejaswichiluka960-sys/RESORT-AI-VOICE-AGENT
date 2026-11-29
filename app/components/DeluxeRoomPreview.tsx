@@ -28,6 +28,22 @@ const roomOptions: RoomOption[] = [
     price: "INR 4,500/night",
     description: "A peaceful garden-view room for up to 2 guests.",
   },
+  {
+    id: "villa",
+    name: "Lake View Villa",
+    modelPath: "/models/lake-view-villa.glb",
+    view: "Lake view",
+    price: "INR 9,500/night",
+    description: "A spacious lake-view villa for up to 4 guests.",
+  },
+  {
+    id: "family-suite",
+    name: "Family Suite",
+    modelPath: "/models/family-suite.glb",
+    view: "Sunrise view",
+    price: "INR 12,000/night",
+    description: "A family suite with space for up to 6 guests.",
+  },
 ];
 
 export default function DeluxeRoomPreview() {
