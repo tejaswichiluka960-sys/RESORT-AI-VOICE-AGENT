@@ -81,7 +81,7 @@ body {
 
 .room-preview {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr;
   align-items: center;
   gap: 2rem;
   margin-bottom: 1.5rem;
@@ -103,6 +103,39 @@ body {
   margin: 0.75rem 0 0;
   color: var(--muted);
   line-height: 1.55;
+}
+
+.room-option-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.room-option-card {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid rgb(143 69 39 / 20%);
+  border-radius: 1rem;
+  background: rgb(255 253 248 / 72%);
+}
+
+.room-option-card h3 {
+  margin: 0.35rem 0 0;
+  font-size: 1.25rem;
+}
+
+.room-option-card p {
+  margin: 0.55rem 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.room-option-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .room-preview-button {
@@ -435,6 +468,10 @@ body {
   }
 
   .room-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .room-option-grid {
     grid-template-columns: 1fr;
   }
 

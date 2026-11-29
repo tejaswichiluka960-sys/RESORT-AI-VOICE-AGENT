@@ -2,10 +2,36 @@
 
 import { createElement, useEffect, useState } from "react";
 
-const MODEL_PATH = "/models/deluxe-room.glb";
+type RoomOption = {
+  id: string;
+  name: string;
+  modelPath: string;
+  view: string;
+  price: string;
+  description: string;
+};
+
+const roomOptions: RoomOption[] = [
+  {
+    id: "deluxe",
+    name: "Deluxe Room",
+    modelPath: "/models/deluxe-room.glb",
+    view: "Balcony view",
+    price: "INR 6,000/night",
+    description: "A comfortable balcony-view room for up to 3 guests.",
+  },
+  {
+    id: "garden",
+    name: "Garden Room",
+    modelPath: "/models/garden-room.glb",
+    view: "Garden view",
+    price: "INR 4,500/night",
+    description: "A peaceful garden-view room for up to 2 guests.",
+  },
+];
 
 export default function DeluxeRoomPreview() {
-  const [isOpen, setIsOpen] = useState(false);
+  const [selectedRoom, setSelectedRoom] = useState<RoomOption | null>(null);
   const [viewerReady, setViewerReady] = useState(false);
   const [viewerError, setViewerError] = useState("");
 
@@ -26,33 +52,46 @@ export default function DeluxeRoomPreview() {
   }, []);
 
   return (
-    <section className="room-preview" aria-labelledby="deluxe-room-heading">
+    <section className="room-preview" aria-labelledby="room-preview-heading">
       <div className="room-preview-copy">
         <p className="eyebrow">Explore the resort</p>
-        <h2 id="deluxe-room-heading">Step inside the Deluxe Room</h2>
-        <p>
-          Rotate the room, zoom in, and explore the balcony-view stay before you book.
-        </p>
-        <button className="room-preview-button" type="button" onClick={() => setIsOpen(true)}>
-          View Deluxe Room
-        </button>
+        <h2 id="room-preview-heading">Explore our rooms in 3D</h2>
+        <p>Choose a room to rotate the model, zoom in, and explore the stay before you book.</p>
       </div>
 
-      {isOpen && (
+      <div className="room-option-grid">
+        {roomOptions.map((room) => (
+          <article className="room-option-card" key={room.id}>
+            <div>
+              <span className="message-label">{room.view}</span>
+              <h3>{room.name}</h3>
+              <p>{room.description}</p>
+            </div>
+            <div className="room-option-footer">
+              <strong>{room.price}</strong>
+              <button className="room-preview-button" type="button" onClick={() => setSelectedRoom(room)}>
+                View {room.name}
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {selectedRoom && (
         <div
           className="room-viewer-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setIsOpen(false);
+            if (event.target === event.currentTarget) setSelectedRoom(null);
           }}
         >
           <section className="room-viewer-dialog" role="dialog" aria-modal="true" aria-labelledby="room-viewer-title">
             <header className="room-viewer-header">
               <div>
                 <span className="message-label">Interactive preview</span>
-                <h3 id="room-viewer-title">Deluxe Room</h3>
+                <h3 id="room-viewer-title">{selectedRoom.name}</h3>
               </div>
-              <button className="room-viewer-close" type="button" onClick={() => setIsOpen(false)} aria-label="Close Deluxe Room preview">
+              <button className="room-viewer-close" type="button" onClick={() => setSelectedRoom(null)} aria-label={`Close ${selectedRoom.name} preview`}>
                 ×
               </button>
             </header>
@@ -61,8 +100,8 @@ export default function DeluxeRoomPreview() {
               {!viewerReady && !viewerError && <p className="room-viewer-status">Loading the 3D room…</p>}
               {viewerError && <p className="room-viewer-status room-viewer-status-error">{viewerError}</p>}
               {viewerReady && !viewerError && createElement("model-viewer", {
-                src: MODEL_PATH,
-                alt: "Interactive 3D model of the Ramanji Deluxe Room",
+                src: selectedRoom.modelPath,
+                alt: `Interactive 3D model of the Ramanji ${selectedRoom.name}`,
                 ar: true,
                 "camera-controls": true,
                 "touch-action": "pan-y",
