@@ -79,6 +79,125 @@ body {
   text-transform: none;
 }
 
+.room-preview {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2rem;
+  margin-bottom: 1.5rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid #d9c6b5;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, #fffaf2, #f3e5d7);
+  box-shadow: 0 1rem 2.5rem rgb(59 47 34 / 7%);
+}
+
+.room-preview-copy h2 {
+  max-width: 20ch;
+  margin: 0.35rem 0 0;
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.room-preview-copy > p:not(.eyebrow) {
+  max-width: 42rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.room-preview-button {
+  margin-top: 1.25rem;
+  padding: 0.85rem 1.1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--accent-dark);
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.room-preview-button:hover {
+  background: #6f321d;
+}
+
+.room-viewer-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(31 42 42 / 68%);
+}
+
+.room-viewer-dialog {
+  width: min(100%, 62rem);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--panel);
+  box-shadow: 0 2rem 6rem rgb(0 0 0 / 30%);
+}
+
+.room-viewer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.room-viewer-header h3 {
+  margin: 0.25rem 0 0;
+  font-size: 1.35rem;
+}
+
+.room-viewer-close {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.room-viewer-stage {
+  min-height: min(65vh, 34rem);
+  background: #e9e4dc;
+}
+
+.room-viewer-stage model-viewer {
+  display: block;
+  min-height: min(65vh, 34rem);
+}
+
+.room-viewer-status {
+  display: grid;
+  min-height: min(65vh, 34rem);
+  margin: 0;
+  place-items: center;
+  color: var(--muted);
+}
+
+.room-viewer-status-error {
+  padding: 1.5rem;
+  color: #8c2e2e;
+  text-align: center;
+}
+
+.room-viewer-hint {
+  margin: 0;
+  padding: 0.85rem 1.25rem 1rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 .voice-card {
   overflow: hidden;
   border: 1px solid var(--border);
@@ -313,6 +432,10 @@ body {
   .call-header {
     align-items: start;
     flex-direction: column;
+  }
+
+  .room-preview {
+    grid-template-columns: 1fr;
   }
 
   .language-control {

@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import DeluxeRoomPreview from "./DeluxeRoomPreview";
 
 type Language = "en-IN" | "hi-IN" | "te-IN";
 type MessageRole = "user" | "assistant";
@@ -379,6 +380,8 @@ export default function CallScreen() {
           </select>
         </label>
       </header>
+
+      <DeluxeRoomPreview />
 
       <section className="voice-card" aria-label="Resort receptionist call">
         <div className="status-line">
