@@ -153,10 +153,27 @@ export default function CallScreen() {
       }
     };
 
+    const handleOnline = () => {
+      setVoiceUnavailable(false);
+      setError("");
+      setStatus("Ready to listen");
+    };
+    const handleOffline = () => {
+      setVoiceUnavailable(true);
+      setIsListening(false);
+      setError("Your browser is offline. Reconnect to the internet or use the text box below.");
+      setStatus("Voice input unavailable · offline");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
     recognitionRef.current = recognition;
 
     return () => {
       recognition.abort();
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
       window.speechSynthesis.cancel();
     };
   }, []);
@@ -189,7 +206,20 @@ export default function CallScreen() {
     setError("");
     window.speechSynthesis.cancel();
     recognitionRef.current.lang = languageRef.current;
-    recognitionRef.current.start();
+    try {
+      recognitionRef.current.start();
+    } catch {
+      setError("Voice input could not start. Use the text box below or retry voice input.");
+      setStatus("Voice input unavailable · type below");
+      setVoiceUnavailable(true);
+    }
+  }
+
+  function retryVoice() {
+    recognitionRef.current?.abort();
+    setVoiceUnavailable(false);
+    setError("");
+    setStatus("Ready to listen");
   }
 
   async function sendTurn(text: string) {
@@ -346,6 +376,13 @@ export default function CallScreen() {
         </div>
 
         {error && <p className="error-message" role="alert">{error}</p>}
+
+        {voiceUnavailable && speechSupported && (
+          <div className="voice-retry">
+            <button type="button" onClick={retryVoice}>Retry voice input</button>
+            <span>Or continue with typed input below.</span>
+          </div>
+        )}
 
         <div className="voice-controls">
           <button

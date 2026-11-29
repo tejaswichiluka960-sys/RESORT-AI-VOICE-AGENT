@@ -126,4 +126,6 @@ LLM_MODEL
 Use `pnpm install --frozen-lockfile` for installation and `pnpm build` for the
 production build. After deployment, check `/api/health`; it must return HTTP
 200 with all three checks true. The browser voice controls work best in Chrome
-or Edge and the typed input remains available as a fallback.
+or Edge. Temporary speech-service failures can be retried, and the typed input
+remains available as a reliable fallback. A dedicated speech-to-text provider
+can be added later if browser recognition is not sufficient for production.

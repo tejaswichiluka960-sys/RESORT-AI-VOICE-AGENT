@@ -182,6 +182,27 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.voice-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 0 1.25rem 1rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.voice-retry button {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--panel);
+  color: var(--foreground);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
 .mic-button {
   display: inline-flex;
   align-items: center;
